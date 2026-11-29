@@ -328,14 +328,14 @@ let checkoutAsset=null;
 const checkoutIdentity=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
 function setMeshAttributes(){for(const [n,k,o] of [['aPos',3,0],['aUV',2,12],['aCol',3,20]]){let l=gl.getAttribLocation(program,n);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,k,gl.FLOAT,false,32,o)}}
 async function loadCheckoutAsset(){if(!gl||!gl.getExtension('OES_element_index_uint'))return;let vb,ib,texture;try{
-const res=await fetch('/checkout.glb',{signal:AbortSignal.timeout(30000)});if(!res.ok)return;
+const res=await fetch('/checkout.glb',{signal:AbortSignal.timeout(120000)});if(!res.ok)return;
 const data=await res.arrayBuffer(),d=new DataView(data);if(data.byteLength<28||d.getUint32(0,true)!==0x46546c67||d.getUint32(4,true)!==2||d.getUint32(8,true)!==data.byteLength)throw Error('Invalid GLB');
 const jn=d.getUint32(12,true),bin=20+jn+8;if(bin>data.byteLength||d.getUint32(16,true)!==0x4e4f534a||d.getUint32(bin-4,true)!==0x004e4942)throw Error('Invalid chunks');
 const j=JSON.parse(new TextDecoder().decode(new Uint8Array(data,20,jn))),prim=j.meshes[0].primitives[0];
-function read(id,size,kind){const a=j.accessors[id],v=j.bufferViews[a.bufferView],off=bin+(v.byteOffset||0)+(a.byteOffset||0);if(a.componentType!==kind||v.byteStride||a.count>2200000)throw Error('Unsupported accessor');const C=kind===5126?Float32Array:Uint32Array;return new C(data,off,a.count*size)}
+function read(id,size,kind){const a=j.accessors[id],v=j.bufferViews[a.bufferView],off=bin+(v.byteOffset||0)+(a.byteOffset||0);if(a.componentType!==kind||v.byteStride||a.count>(kind===5125?9000000:2200000))throw Error('Unsupported accessor');const C=kind===5126?Float32Array:Uint32Array;return new C(data,off,a.count*size)}
 const pos=read(prim.attributes.POSITION,3,5126),normal=read(prim.attributes.NORMAL,3,5126),uv=read(prim.attributes.TEXCOORD_0,2,5126),idx=read(prim.indices,1,5125),n=pos.length/3;
 if(normal.length!==pos.length||uv.length!==n*2||idx.length%3||idx.some(i=>i>=n))throw Error('Invalid geometry');
-const mesh=new Float32Array(n*8);for(let i=0;i<n;i++){const k=i*8,p=i*3,u=i*2,shade=.78+.19*Math.max(0,normal[p+1])+.03*Math.max(0,normal[p+2]);mesh.set([pos[p],pos[p+1],pos[p+2],uv[u],uv[u+1],shade,shade,shade],k)}
+const mesh=new Float32Array(n*8);for(let i=0;i<n;i++){const k=i*8,p=i*3,u=i*2,shade=.78+.19*Math.max(0,normal[p+1])+.03*Math.max(0,normal[p+2]);mesh[k]=pos[p];mesh[k+1]=pos[p+1];mesh[k+2]=pos[p+2];mesh[k+3]=uv[u];mesh[k+4]=uv[u+1];mesh[k+5]=mesh[k+6]=mesh[k+7]=shade}
 const image=j.images[j.textures[j.materials[prim.material].pbrMetallicRoughness.baseColorTexture.index].source],v=j.bufferViews[image.bufferView],img=await createImageBitmap(new Blob([new Uint8Array(data,bin+(v.byteOffset||0),v.byteLength)],{type:image.mimeType}));
 vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.STATIC_DRAW);ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW);
 texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);img.close();gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
